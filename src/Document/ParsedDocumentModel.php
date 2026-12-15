@@ -27,6 +27,7 @@ use Alto\Markdown\Exception\StaleHandleException;
 use Alto\Markdown\Extension\Block\BlockState;
 use Alto\Markdown\Extension\DescriptionList\DescriptionListExtension;
 use Alto\Markdown\Extension\FrontMatter\FrontMatterExtension;
+use Alto\Markdown\Extension\Gfm\GfmExtension;
 use Alto\Markdown\Extension\Inline\InlineNode;
 use Alto\Markdown\Node\Id\NodeId;
 use Alto\Markdown\Node\Kind\NodeKind;
@@ -121,6 +122,14 @@ final class ParsedDocumentModel implements DocumentModel, HtmlRenderSource
      * @var array<int, string>
      */
     private array $headingSlugs = [];
+
+    /**
+     * Slug to heading ordinal, the inverse of $headingSlugs. Built with it
+     * and dropped with it, so anchor lookups stay O(1) per link.
+     *
+     * @var array<string, int>
+     */
+    private array $headingSlugIndex = [];
 
     private int $headingSlugGeneration = -1;
 
@@ -537,10 +546,10 @@ final class ParsedDocumentModel implements DocumentModel, HtmlRenderSource
 
         $eol = $this->source()->dominantEol->value;
         $blocks = array_values(array_filter(
-            array_map(static fn (string $block): string => trim($block, "\r\n"), $blocks),
-            static fn (string $block): bool => '' !== $block,
+            array_map(static fn(string $block): string => trim($block, "\r\n"), $blocks),
+            static fn(string $block): bool => '' !== $block,
         ));
-        $candidate = ($this->source()->hasBom ? "\xEF\xBB\xBF" : '').implode($eol.$eol, $blocks);
+        $candidate = ($this->source()->hasBom ? "\xEF\xBB\xBF" : '') . implode($eol . $eol, $blocks);
         $parsed = new self(
             $this->syntaxParser->parse($candidate, $this->parseOptions),
             $this->inlineParser,
@@ -740,7 +749,7 @@ final class ParsedDocumentModel implements DocumentModel, HtmlRenderSource
                 );
                 [$destination, $title] = explode(
                     "\x00",
-                    ($inlineTape->payload($inlineOrdinal) ?? "\x00")."\x00",
+                    ($inlineTape->payload($inlineOrdinal) ?? "\x00") . "\x00",
                     3,
                 );
                 $labelEnd = $inlineTape->flags($inlineOrdinal);
@@ -826,13 +835,13 @@ final class ParsedDocumentModel implements DocumentModel, HtmlRenderSource
     ): NodeId {
         $inlineTape = $this->assertInlineKind($blockId, $inlineOrdinal, $expectedKind);
         $existingParts = explode("\x00", $inlineTape->payload($inlineOrdinal) ?? '', 3);
-        $payload = $destination."\x00".($title ?? '');
+        $payload = $destination . "\x00" . ($title ?? '');
 
         if (InlineKind::IMAGE === $expectedKind) {
             if (null !== $imageAltText) {
-                $payload .= "\x00".$imageAltText;
+                $payload .= "\x00" . $imageAltText;
             } elseif (\array_key_exists(2, $existingParts)) {
-                $payload .= "\x00".$existingParts[2];
+                $payload .= "\x00" . $existingParts[2];
             }
         }
 
@@ -1101,19 +1110,29 @@ final class ParsedDocumentModel implements DocumentModel, HtmlRenderSource
         $wanted = array_fill_keys($kindIds, true);
 
         foreach ($this->descendants($this->rootOrdinal) as $ordinal) {
-            $id = $this->currentNodeId($ordinal);
-
             if ($filterByKind && !isset($wanted[$this->tape->kindId($ordinal)])) {
                 continue;
             }
 
-            yield $this->node($id);
+            yield $this->node($this->currentNodeId($ordinal));
         }
     }
 
     public function hasAnchor(string $anchor): bool
     {
         return isset($this->slugIndex()[$anchor]);
+    }
+
+    /**
+     * The GitHub anchors of the headings, in document order.
+     *
+     * @return list<string>
+     *
+     * @internal
+     */
+    public function headingAnchors(): array
+    {
+        return array_map(strval(...), array_keys($this->slugIndex()));
     }
 
     public function firstChildOrdinal(int $ordinal): int
@@ -1184,10 +1203,7 @@ final class ParsedDocumentModel implements DocumentModel, HtmlRenderSource
 
     public function headingSlug(int $ordinal): string
     {
-        if ($this->headingSlugGeneration !== $this->generation) {
-            $this->headingSlugs = $this->buildHeadingSlugs();
-            $this->headingSlugGeneration = $this->generation;
-        }
+        $this->refreshHeadingSlugs();
 
         return $this->headingSlugs[$ordinal]
             ?? throw new MarkdownInternalException(\sprintf('Block ordinal %d is not a heading.', $ordinal));
@@ -1308,8 +1324,8 @@ final class ParsedDocumentModel implements DocumentModel, HtmlRenderSource
         [$contentStart, $contentEnd] = $this->frontMatterContentBounds($ordinal);
 
         return substr($this->source()->bytes, $range->startOffset, $contentStart - $range->startOffset)
-            .$this->frontMatterContentOverrides[$ordinal]
-            .substr($this->source()->bytes, $contentEnd, $range->endOffset - $contentEnd);
+            . $this->frontMatterContentOverrides[$ordinal]
+            . substr($this->source()->bytes, $contentEnd, $range->endOffset - $contentEnd);
     }
 
     public function frontMatterContentRange(NodeId $id): SourceRange
@@ -1394,9 +1410,21 @@ final class ParsedDocumentModel implements DocumentModel, HtmlRenderSource
             return;
         }
 
-        $inlineTape = $this->inlineTape($blockOrdinal);
+        yield from $this->traversalInlineChildren($this->inlineTape($blockOrdinal), 0);
+    }
 
-        for ($inlineOrdinal = 1; $inlineOrdinal < $inlineTape->count(); ++$inlineOrdinal) {
+    /**
+     * Walks the inline tree depth first, parent before children. Delimiter
+     * rows the emphasis pass detached from the tree are not reachable, so they
+     * never surface as text.
+     *
+     * @return \Generator<array{int, string, SourceRange}>
+     */
+    private function traversalInlineChildren(ParseTape $inlineTape, int $parent): \Generator
+    {
+        $inlineOrdinal = $inlineTape->firstChildOrdinal($parent);
+
+        while (ParseTape::NONE !== $inlineOrdinal) {
             yield [
                 $inlineOrdinal,
                 $this->inlineKindName($inlineTape->kindId($inlineOrdinal)),
@@ -1405,6 +1433,8 @@ final class ParsedDocumentModel implements DocumentModel, HtmlRenderSource
                     $inlineTape->endOffset($inlineOrdinal),
                 ),
             ];
+            yield from $this->traversalInlineChildren($inlineTape, $inlineOrdinal);
+            $inlineOrdinal = $inlineTape->nextSiblingOrdinal($inlineOrdinal);
         }
     }
 
@@ -1413,7 +1443,34 @@ final class ParsedDocumentModel implements DocumentModel, HtmlRenderSource
      */
     public function unusedReferenceLabels(): array
     {
+        $this->resolveTableCellReferences();
+
         return $this->referenceMap->unusedLabels();
+    }
+
+    /**
+     * Table cells are parsed for inlines only when they render, so a label
+     * used only in a cell would otherwise look unused.
+     */
+    private function resolveTableCellReferences(): void
+    {
+        $table = $this->findNodeKind(GfmExtension::TABLE_KIND);
+
+        if (null === $table || 0 === $this->referenceMap->count()) {
+            return;
+        }
+
+        foreach ($this->queryHandlesByKindIds([$table->id], true) as $handle) {
+            [$header, , $body] = $this->tableParts($handle->id()->ordinal);
+
+            foreach ([$header, ...$body] as $cells) {
+                foreach ($cells as $cell) {
+                    if (str_contains($cell, '[')) {
+                        $this->inlineMarkdownTapeView($cell);
+                    }
+                }
+            }
+        }
     }
 
     public function referenceDefinitionLabel(int $ordinal): ?string
@@ -1516,18 +1573,25 @@ final class ParsedDocumentModel implements DocumentModel, HtmlRenderSource
      */
     private function slugIndex(): array
     {
-        $index = [];
+        $this->refreshHeadingSlugs();
 
-        if ($this->headingSlugGeneration !== $this->generation) {
-            $this->headingSlugs = $this->buildHeadingSlugs();
-            $this->headingSlugGeneration = $this->generation;
+        return $this->headingSlugIndex;
+    }
+
+    /**
+     * Rebuild the heading slugs and their inverse index once per document
+     * generation. Every anchor lookup between two edits reuses them.
+     */
+    private function refreshHeadingSlugs(): void
+    {
+        if ($this->headingSlugGeneration === $this->generation) {
+            return;
         }
 
-        foreach ($this->headingSlugs as $ordinal => $slug) {
-            $index[$slug] = $ordinal;
-        }
-
-        return $index;
+        ++Instrumentation::$headingSlugIndexBuilds;
+        $this->headingSlugs = $this->buildHeadingSlugs();
+        $this->headingSlugIndex = array_flip($this->headingSlugs);
+        $this->headingSlugGeneration = $this->generation;
     }
 
     /**
@@ -2028,19 +2092,46 @@ final class ParsedDocumentModel implements DocumentModel, HtmlRenderSource
     }
 
     /**
-     * @return \Generator<int>
+     * The live blocks below $parent, depth first, parent before children.
+     * A removed block hides its subtree. An explicit stack instead of one
+     * generator per block: rules walk every block of every document.
+     *
+     * @return list<int>
      */
-    private function descendants(int $parent): \Generator
+    private function descendants(int $parent): array
     {
+        $ordinals = [];
+        $pending = [];
         $child = $this->tape->firstChildOrdinal($parent);
 
-        while (ParseTape::NONE !== $child) {
-            if (!isset($this->removedOrdinals[$child])) {
-                yield $child;
-                yield from $this->descendants($child);
+        while (true) {
+            while (ParseTape::NONE !== $child) {
+                $next = $this->tape->nextSiblingOrdinal($child);
+
+                if (isset($this->removedOrdinals[$child])) {
+                    $child = $next;
+
+                    continue;
+                }
+
+                $ordinals[] = $child;
+                $first = $this->tape->firstChildOrdinal($child);
+
+                if (ParseTape::NONE === $first) {
+                    $child = $next;
+
+                    continue;
+                }
+
+                $pending[] = $next;
+                $child = $first;
             }
 
-            $child = $this->tape->nextSiblingOrdinal($child);
+            if ([] === $pending) {
+                return $ordinals;
+            }
+
+            $child = array_pop($pending);
         }
     }
 

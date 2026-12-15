@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace Alto\Markdown\Lint\Rule;
 
-use Alto\Markdown\Lint\InlineRule;
+use Alto\Markdown\Lint\InlineKindFilter;
 use Alto\Markdown\Lint\LintProblem;
 use Alto\Markdown\Lint\RuleContext;
 use Alto\Markdown\Operation\SourcePatch;
@@ -25,19 +25,36 @@ use Alto\Markdown\Traversal\InlineEvent;
  *
  * @author Simon André <smn.andre@gmail.com>
  */
-final class NoBareUrlsRule implements InlineRule
+final class NoBareUrlsRule implements InlineKindFilter
 {
+    private const string COMMONMARK_EMAIL = '/^[a-zA-Z0-9.!#$%&\'*+\/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/';
+
     public function id(): string
     {
         return 'no-bare-urls';
     }
 
+    public function inlineKinds(): array
+    {
+        return ['autolink'];
+    }
+
     public function inline(InlineEvent $event, RuleContext $context): iterable
     {
+        // Decided before the generator: most events are not for this rule,
+        // and a generator per event costs on large documents
         if ('autolink' !== $event->kind) {
-            return;
+            return [];
         }
 
+        return $this->checkInline($event, $context);
+    }
+
+    /**
+     * @return \Generator<LintProblem>
+     */
+    private function checkInline(InlineEvent $event, RuleContext $context): \Generator
+    {
         $source = substr(
             $event->model->source()->bytes,
             $event->range->startOffset,
@@ -55,10 +72,42 @@ final class NoBareUrlsRule implements InlineRule
 
         yield new LintProblem(
             $this->id(),
-            'Bare URL should be wrapped in angle brackets.',
+            'Bare URL should be an explicit link.',
             $event->range,
-            new SourcePatchOperation(new SourcePatch($event->range, '<'.$source.'>', $event->range, 'wrap bare URL')),
+            new SourcePatchOperation(new SourcePatch($event->range, self::explicitLink($source), $event->range, 'make bare URL an explicit link')),
             severity: $context->config->severityFor($this->id()),
         );
+    }
+
+    /**
+     * Markdown that renders the same link in every profile.
+     *
+     * A URL with a scheme, and an e-mail address that CommonMark accepts,
+     * become angle-bracket autolinks: same text, same destination. A "www."
+     * URL cannot: CommonMark requires a scheme inside angle brackets, so
+     * "<www.example.com>" is plain text. It becomes an inline link that keeps
+     * the text and points where GFM points it, "http://" plus the text. So do
+     * e-mail addresses that only GFM accepts (an "_" in the domain).
+     */
+    private static function explicitLink(string $url): string
+    {
+        if (str_starts_with($url, 'www.')) {
+            return '[' . self::escape($url) . '](http://' . self::escape($url) . ')';
+        }
+
+        if (str_contains($url, '://') || 1 === preg_match(self::COMMONMARK_EMAIL, $url)) {
+            return '<' . $url . '>';
+        }
+
+        return '[' . self::escape($url) . '](mailto:' . self::escape($url) . ')';
+    }
+
+    /**
+     * Backslash-escape the ASCII punctuation that is syntax in link text or
+     * in a link destination. An escaped character renders as itself.
+     */
+    private static function escape(string $text): string
+    {
+        return addcslashes($text, '\\`*_[]()<>&!~|');
     }
 }

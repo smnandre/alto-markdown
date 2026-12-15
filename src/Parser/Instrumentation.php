@@ -75,6 +75,12 @@ final class Instrumentation
     public static int $codeBlockHandles = 0;
 
     /**
+     * Heading slug index builds. Anchor lookups must reuse one index per
+     * document generation instead of rebuilding it per link.
+     */
+    public static int $headingSlugIndexBuilds = 0;
+
+    /**
      * Opaque code payload materializations. Decorated rendering must read a
      * code block once, then reuse the value for native HTML and decorators.
      */
@@ -248,9 +254,7 @@ final class Instrumentation
      */
     public static array $fusedFallbackReasons = [];
 
-    private function __construct()
-    {
-    }
+    private function __construct() {}
 
     /**
      * Opens a timed stage. The currently active stage, if any, is paused so
@@ -361,6 +365,7 @@ final class Instrumentation
         self::$linkHandles = 0;
         self::$imageHandles = 0;
         self::$codeBlockHandles = 0;
+        self::$headingSlugIndexBuilds = 0;
         self::$codeBlockCodeReads = 0;
         self::$sectionHandles = 0;
         self::$traversals = 0;

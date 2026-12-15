@@ -1,20 +1,9 @@
-# Alto Markdown documentation
+# ALTO Markdown
 
-Alto Markdown is a PHP 8.4+ document engine. It converts Markdown to HTML, but
-it can also open a document, query its structure, lint it, format it, and edit
-selected content without rewriting unrelated bytes.
-
-## Start here
-
-- [Installation](installation.md): install the package and render your first
-  document.
-- [Conversion](conversion.md): choose between direct HTML conversion and a
-  reusable document.
-- [Profiles](profiles.md): select CommonMark, GFM, or GitHub behavior.
-- [Security](security.md): render untrusted Markdown safely and report a
-  suspected vulnerability privately.
-
-The shortest path from a Markdown string to HTML is:
+ALTO Markdown converts Markdown to safe HTML and keeps a source-backed
+document model when an application needs to inspect, lint, or edit content.
+Use direct conversion for one result; open a document when later work depends
+on its structure.
 
 ```php
 use Alto\Markdown\Markdown;
@@ -22,41 +11,25 @@ use Alto\Markdown\Markdown;
 $html = Markdown::github()->toHtml("# Hello\n\nWelcome.\n");
 ```
 
-## Work with documents
+The conversion returns `<h1>Hello</h1>` followed by a paragraph containing
+`Welcome.`. Raw HTML is escaped and unsafe URL schemes are rejected by default.
 
-- [Queries and stats](queries-and-stats.md): inspect headings, sections, links,
-  code blocks, and aggregate metrics.
-- [Manipulation](manipulation.md): edit sections and rearrange top-level blocks
-  with minimal diffs.
-- [Lint, fix, and format](lint-fix-and-format.md): report policy problems and
-  apply safe, deterministic corrections.
-- [Command line](command-line.md): use the same engine in scripts and CI.
+## Documentation
 
-Use a document when more than conversion is required:
+- [Installation](installation.md): install the package and verify the runtime.
+- [Getting started](getting-started.md): render and inspect one document.
+- [Conversion](conversion.md): produce HTML or Markdown output.
+- [Documents](documents.md): inspect, query, measure, and edit parsed documents.
+- [Quality](quality.md): lint, fix, and format Markdown.
+- [Extensions](extensions.md): choose or create trusted capabilities.
+- [Syntax](syntax.md): add authoring syntax.
+- [Rendering](rendering.md): control document and HTML output.
+- [Resources](resources.md): resolve imported, included, and embedded content.
+- [Security](security.md): define input, HTML, and resource boundaries.
+- [Errors](errors.md): catch recoverable failures.
+- [Performance](performance.md): select and measure the correct processing path.
+- [Compliance](compliance.md): review supported Markdown specifications.
 
-```php
-use Alto\Markdown\Markdown;
-
-$document = Markdown::github()->fromString("# Guide\n\n## Install\n\nRun Composer.\n");
-
-$title = $document->title()?->text();
-$install = $document->section('Install');
-$html = $document->toHtml();
-```
-
-## Understand the boundaries
-
-- [API reference](api-reference.md): find the stable entry points, document
-  actions, handles, builders, and configuration values.
-- [Errors](errors.md): catch recoverable failures and protect file edits.
-- [Compliance](compliance.md): supported specifications and verification
-  commands.
-- [Performance](performance.md): benchmark lanes, reference results, and
-  measurement rules.
-- [Extensions](extensions.md): custom blocks and leaf inlines, lint rules,
-  formatter passes, stats metrics, compiled dispatch, and extension boundaries.
-- [Extension compatibility](extension-compatibility.md): versioning,
-  deprecations, package support, and migration from other engines.
-
-Public behavior described in these pages is covered by the repository test
-suite.
+The core has no runtime Composer dependencies. It supports CommonMark, GitHub
+Flavored Markdown, and GitHub-oriented documents. Extensions run as trusted
+application code and receive resource access only through an injected resolver.

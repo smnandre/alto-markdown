@@ -22,8 +22,8 @@ final class LinkRulesTest extends TestCase
 {
     public function testNoDeadAnchorsCatchesBrokenRealReadmeFragment(): void
     {
-        $source = (string) file_get_contents(__DIR__.'/../fixtures/readme-symfony.md');
-        $document = Markdown::github()->fromString($source."\n[broken](#not-in-this-readme)\n");
+        $source = (string) file_get_contents(__DIR__ . '/../fixtures/readme-symfony.md');
+        $document = Markdown::github()->fromString($source . "\n[broken](#not-in-this-readme)\n");
 
         $report = $document->lint((new LintConfig())->withRule('no-dead-anchor'));
 
@@ -35,6 +35,16 @@ final class LinkRulesTest extends TestCase
         $report = Markdown::github()->fromString('[empty]() and ![image]().')->lint((new LintConfig())->withRule('no-empty-links'));
 
         self::assertSame(['no-empty-links', 'no-empty-links'], self::ruleIds($report->problems));
+    }
+
+    public function testNoEmptyLinksReportsALoneHashAndNamesImages(): void
+    {
+        $report = Markdown::github()->fromString("[a](#) [b](#top) ![c]()\n")->lint(LintConfig::none()->withRule('no-empty-links'));
+
+        self::assertSame(
+            ['Link destination must not be empty.', 'Image source must not be empty.'],
+            array_map(static fn($problem): string => $problem->message, $report->problems),
+        );
     }
 
     public function testRequireImageAltReportsEmptyInlineAndReferenceLabelsWithExactRanges(): void
@@ -49,7 +59,7 @@ final class LinkRulesTest extends TestCase
         self::assertSame(
             ['![](/inline.png)', '![` `](/empty-code.png)', '![][logo]'],
             array_map(
-                static fn ($problem): string => substr(
+                static fn($problem): string => substr(
                     $source,
                     $problem->range->startOffset,
                     $problem->range->endOffset - $problem->range->startOffset,
@@ -109,6 +119,30 @@ final class LinkRulesTest extends TestCase
         self::assertSame(0, Instrumentation::$imageHandles);
     }
 
+    public function testInlineRulesStillSeeNodesNestedInEmphasis(): void
+    {
+        $source = "**See https://example.com** and *![](/a.png)* or ***[x]()***.\n";
+        $report = Markdown::github()->fromString($source)->lint(
+            (new LintConfig())->withRule('no-bare-urls')->withRule('require-image-alt')->withRule('no-empty-links'),
+        );
+
+        self::assertSame(
+            [
+                'no-bare-urls:https://example.com',
+                'require-image-alt:![](/a.png)',
+                'no-empty-links:[x]()',
+            ],
+            array_map(
+                static fn(\Alto\Markdown\Lint\LintProblem $problem): string => $problem->ruleId . ':' . substr(
+                    $source,
+                    $problem->range->startOffset,
+                    $problem->range->endOffset - $problem->range->startOffset,
+                ),
+                $report->problems,
+            ),
+        );
+    }
+
     /**
      * @param list<\Alto\Markdown\Lint\LintProblem> $problems
      *
@@ -117,7 +151,7 @@ final class LinkRulesTest extends TestCase
     private static function ruleIds(array $problems): array
     {
         return array_map(
-            static fn (\Alto\Markdown\Lint\LintProblem $problem): string => $problem->ruleId,
+            static fn(\Alto\Markdown\Lint\LintProblem $problem): string => $problem->ruleId,
             $problems,
         );
     }

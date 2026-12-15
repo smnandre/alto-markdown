@@ -21,7 +21,9 @@ use Alto\Markdown\Lint\AfterTraversalRule;
 use Alto\Markdown\Lint\BlockRule;
 use Alto\Markdown\Lint\ConfiguredLintRule;
 use Alto\Markdown\Lint\DocumentRule;
+use Alto\Markdown\Lint\InlineKindFilter;
 use Alto\Markdown\Lint\InlineRule;
+use Alto\Markdown\Lint\Link\LinkContext;
 use Alto\Markdown\Lint\LintConfig;
 use Alto\Markdown\Lint\LintProblem;
 use Alto\Markdown\Lint\LintReport;
@@ -49,10 +51,9 @@ final readonly class RuleEngine
         private DocumentTraversal $traversal = new TapeDocumentTraversal(),
         private iterable $rules = [],
         private iterable $customRules = [],
-    ) {
-    }
+    ) {}
 
-    public function run(DocumentModel $model, LintConfig $config): LintReport
+    public function run(DocumentModel $model, LintConfig $config, ?LinkContext $links = null): LintReport
     {
         $documentRules = [];
         $blockRules = [];
@@ -78,7 +79,7 @@ final readonly class RuleEngine
             }
         }
 
-        $context = new RuleContext($this->traversal, $config);
+        $context = new RuleContext($this->traversal, $config, $links);
         $problems = [];
 
         foreach ($documentRules as $rule) {
@@ -91,7 +92,10 @@ final readonly class RuleEngine
             $capturePublicContext = [] !== $customRules;
             $includeInlines = [] !== $inlineRules || $this->customRulesIncludeInlines($customRules);
             $visitor = new RuleEngineVisitor($blockRules, $inlineRules, $context, $capturePublicContext);
-            $this->traversal->traverse($model, $visitor, new TraversalOptions(includeInlines: $includeInlines));
+            $this->traversal->traverse($model, $visitor, new TraversalOptions(
+                includeInlines: $includeInlines,
+                inlineKinds: [] === $customRules ? $this->inlineKinds($inlineRules) : null,
+            ));
             array_push($problems, ...$visitor->problems());
         }
 
@@ -112,6 +116,28 @@ final readonly class RuleEngine
         }
 
         return new LintReport($problems);
+    }
+
+    /**
+     * The inline kinds the rules read, or null when one of them reads every kind.
+     *
+     * @param list<InlineRule> $rules
+     *
+     * @return list<string>|null
+     */
+    private function inlineKinds(array $rules): ?array
+    {
+        $kinds = [];
+
+        foreach ($rules as $rule) {
+            if (!$rule instanceof InlineKindFilter) {
+                return null;
+            }
+
+            array_push($kinds, ...$rule->inlineKinds());
+        }
+
+        return array_values(array_unique($kinds));
     }
 
     /**

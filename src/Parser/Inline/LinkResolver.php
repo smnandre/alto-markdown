@@ -35,10 +35,14 @@ use Alto\Markdown\Parser\ReferenceMap;
  */
 final class LinkResolver
 {
+    /**
+     * Bytes the destination loop acts on: escapes, parentheses, spaces and control bytes.
+     */
+    private const string DESTINATION_STOPS = "\\() \x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0A\x0B\x0C\x0D\x0E\x0F\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1A\x1B\x1C\x1D\x1E\x1F";
+
     public function __construct(
         private readonly EmphasisProcessor $emphasis,
-    ) {
-    }
+    ) {}
 
     /**
      * Handles a "]" at $offset. Returns the content offset after the
@@ -185,7 +189,7 @@ final class LinkResolver
         array_splice($delimiters, $bracket->delimiterIndex);
 
         $kind = $bracket->image ? InlineKind::IMAGE : InlineKind::LINK;
-        $payload = Href::encode(Href::resolve($destination))."\x00".Href::resolve($title);
+        $payload = Href::encode(Href::resolve($destination)) . "\x00" . Href::resolve($title);
         $labelSourceEnd = $content->sourceOffset($labelEnd);
         $sourceEnd = $content->sourceOffset($end);
 
@@ -265,6 +269,13 @@ final class LinkResolver
             $depth = 0;
 
             while ($pos < $length) {
+                // Skip the bytes that change nothing in one C-level scan
+                $pos += strcspn($text, self::DESTINATION_STOPS, $pos);
+
+                if ($pos >= $length) {
+                    break;
+                }
+
                 $byte = $text[$pos];
 
                 if ('\\' === $byte && $pos + 1 < $length) {

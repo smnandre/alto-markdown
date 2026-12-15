@@ -1,17 +1,25 @@
-# Alto Markdown
+<h1 align="center">
+  <a href="https://altophp.com/markdown">
+    <img src=".github/alto-markdown.svg" alt="ALTO Markdown">
+  </a>
+</h1>
 
-Alto Markdown parses Markdown into a document model you can lint, format,
+ALTO Markdown parses Markdown into a document model you can lint, format,
 edit, and convert to HTML, preserving everything you don't touch.
 
-[![CI](https://github.com/altophp/markdown/actions/workflows/CI.yml/badge.svg)](https://github.com/altophp/markdown/actions/workflows/CI.yml)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![PHP](https://img.shields.io/badge/php-%3E%3D8.4-777bb4.svg)](composer.json)
+<p align="center">
+  <img alt="PHP Version" src="https://img.shields.io/badge/PHP-8.4%2B-00B7FF?logoColor=00B7FF&amp;labelColor=050608">
+  <img alt="CI" src="https://img.shields.io/github/actions/workflow/status/altophp/markdown/CI.yml?branch=main&amp;label=Tests&amp;labelColor=050608&amp;color=00B7FF">
+  <a href="https://packagist.org/packages/alto/markdown"><img alt="Packagist" src="https://img.shields.io/packagist/v/alto/markdown?label=Packagist&amp;labelColor=050608&amp;color=00B7FF"></a>
+  <img alt="License" src="https://img.shields.io/github/license/altophp/markdown?label=License&amp;labelColor=050608&amp;color=00B7FF">
+  <a href="https://github.com/sponsors/smnandre"><img alt="GitHub Sponsors" src="https://img.shields.io/github/sponsors/smnandre?logo=githubsponsors&amp;logoColor=00B7FF&amp;label=%20Sponsor&amp;labelColor=050608&amp;color=00B7FF"></a>
+</p>
 
 The core has no runtime Composer dependencies. It supports CommonMark, GitHub
 Flavored Markdown, and GitHub-oriented documents.
 Trusted extensions can add custom blocks, leaf inlines, native HTML
 decorators, render-only document projections, lint rules, formatter passes,
-and document metrics. Alto includes configurable leaf delimiter pairs, smart
+and document metrics. ALTO includes configurable leaf delimiter pairs, smart
 punctuation, highlights, description lists, footnotes, configurable mentions,
 nested Markdown tabs, constrained source attributes, escaped code imports,
 recursive Markdown includes, semantic heading sections, source excerpt
@@ -30,16 +38,7 @@ The full guide set lives under [`docs/`](docs/index.md).
 | Generate Markdown | `Markdown::github()->builder()` |
 | Add trusted syntax or analysis | `Markdown::github()->with($extension)` |
 
-## Installation
-
-```bash
-composer require alto/markdown
-```
-
-Requires PHP 8.4 or newer. `ext-dom` is optional, used only by the curated HTML
-sanitizer.
-
-## Convert to HTML
+## Quick Start
 
 ```php
 use Alto\Markdown\Markdown;
@@ -66,9 +65,20 @@ syntax and a paragraph wrapper are unwanted:
 $label = Markdown::github()->toInlineHtml('Install **Alto**');
 ```
 
-See [Installation](docs/installation.md), [Conversion](docs/conversion.md),
-[Profiles](docs/profiles.md), and [Security](docs/security.md) to choose the
+See [Installation](docs/installation.md), [HTML](docs/conversion/html.md),
+[Profiles](docs/documents/profiles.md), and [Security](docs/security.md) to choose the
 right language and HTML policy.
+
+## Installation
+
+Install ALTO Markdown with Composer:
+
+```bash
+composer require alto/markdown
+```
+
+ALTO Markdown requires PHP 8.4 or later. `ext-dom` is optional and used only by the curated HTML
+sanitizer.
 
 ## Open a document when you need more
 
@@ -114,38 +124,72 @@ if ($file->hasChanges()) {
 ```
 
 Source ranges use original byte offsets. `toMarkdown()` preserves unchanged
-bytes, line endings, and a UTF-8 BOM. Alto rejects an edit when it cannot apply
+bytes, line endings, and a UTF-8 BOM. ALTO rejects an edit when it cannot apply
 it safely under the documented V1 contract.
 
-The documentation covers this in more depth: [Queries and
-stats](docs/queries-and-stats.md) to inspect headings, sections, links, code,
-and document metrics; [Manipulation](docs/manipulation.md) to edit sections
-and rearrange top-level blocks with minimal diffs; and [Lint, fix, and
-format](docs/lint-fix-and-format.md) to enforce content and style policies.
+The documentation covers this in more depth: [Queries](docs/documents/queries.md)
+and [Statistics](docs/documents/statistics.md) to inspect structure and metrics;
+[Editing](docs/documents/editing.md) to change sections and rearrange top-level
+blocks with minimal diffs; and [Linting](docs/quality/linting.md),
+[Fixing](docs/quality/fixing.md), and [Formatting](docs/quality/formatting.md)
+to enforce content and style policies.
 
 ## Extend
 
 Trusted extensions add custom blocks, leaf inlines, native and link-aware HTML
 decoration, document render projections, lint, formatting, metrics,
 heading-level projection, permalinks, and generated tables of contents through
-compiled contracts. Read [Extensions](docs/extensions.md) and [Extension
-compatibility](docs/extension-compatibility.md) for the extension contracts
-and migration notes from historical Alto CommonMark extensions.
+compiled contracts. Read [Extensions](docs/extensions.md) and
+[Compatibility](docs/extensions/compatibility.md) for the extension contracts
+and migration notes from historical ALTO CommonMark extensions.
 
 ## Documentation
 
-- [Documentation index](docs/index.md): browse the complete guide set.
-- [API reference](docs/api-reference.md) and [Errors](docs/errors.md): the
-  public surface and recovery contracts.
+- [Installation](docs/installation.md): install the package and verify the runtime.
+- [Getting started](docs/getting-started.md): render and inspect a document.
+- [Conversion](docs/conversion.md): produce HTML or Markdown output.
+- [Documents](docs/documents.md): query, measure, and edit source-backed content.
+- [Quality](docs/quality.md): lint, fix, and format Markdown.
+- [Extensions](docs/extensions.md): choose bundled capabilities or create one.
+- [Syntax](docs/syntax.md): add authoring syntax.
+- [Rendering](docs/rendering.md): control document and HTML output.
+- [Resources](docs/resources.md): resolve imported, included, and embedded content.
+- [Security](docs/security.md): define HTML, input, and resource boundaries.
+- [Errors](docs/errors.md): recover from parse, edit, resource, and file failures.
+- [Performance](docs/performance.md): select and measure the processing path.
+- [Compliance](docs/compliance.md): review supported Markdown specifications.
+- [Documentation index](docs/index.md): browse every guide.
 
-## Development
+## Contributing
+
+Contributions of all kinds are welcome. Visit the
+[project on GitHub](https://github.com/altophp/markdown) to
+[report a bug](https://github.com/altophp/markdown/issues/new),
+[suggest a feature](https://github.com/altophp/markdown/issues/new), or
+[open a pull request](https://github.com/altophp/markdown/pulls).
+
+Before submitting code, run:
 
 ```bash
-composer qa        # phpstan (max), php-cs-fixer, phpunit
-composer tests     # phpunit only
-composer coverage  # phpunit with a 99% line-coverage floor
+# Runs PHP CS Fixer, PHPStan, and PHPUnit
+composer qa
 ```
+
+Changes to public behavior should include tests and documentation.
+
+Run `composer coverage` separately to enforce the 99% line-coverage floor.
+
+## Support
+
+ALTO Markdown is open source and independently maintained by
+[Simon André](https://smnandre.dev). If it is useful to your work, you can
+support its continued development through
+[GitHub Sponsors](https://github.com/sponsors/smnandre).
+
+Sharing the package or
+[starring it on GitHub](https://github.com/altophp/markdown) also helps.
 
 ## License
 
-Alto Markdown is available under the [MIT License](LICENSE).
+ALTO Markdown is released by [ALTO PHP](https://altophp.com) under the
+[MIT License](LICENSE).

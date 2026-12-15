@@ -1,4 +1,4 @@
-# Specifications and compliance
+# Compliance
 
 Alto separates language compliance from safe application rendering. The parser
 profiles define accepted syntax, while `HtmlPolicy` defines output safety.
@@ -8,7 +8,7 @@ profiles define accepted syntax, while `HtmlPolicy` defines output safety.
 | Profile | Language |
 | --- | --- |
 | `commonmark` | CommonMark |
-| `gfm` | GitHub Flavored Markdown |
+| `gfm` | GitHub Flavored Markdown, plus metadata front matter |
 | `github` | GFM plus GitHub alerts and front matter |
 
 The CommonMark and GFM profiles are checked against pinned specification
@@ -25,7 +25,7 @@ The published package carries the conformance fixtures and runs them with the
 rest of the suite:
 
 ```bash
-composer tests
+composer test
 ```
 
 The full quality gate also runs static analysis and style checks on top of the

@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Alto\Markdown\Tests\Lint;
 
 use Alto\Markdown\Lint\LintConfig;
+use Alto\Markdown\Lint\Options\RequireCodeBlockLanguageOptions;
 use Alto\Markdown\Markdown;
 use Alto\Markdown\Tests\Support\MarkdownCorpus;
 use PHPUnit\Framework\TestCase;
@@ -63,13 +64,13 @@ final class FixerCorpusTest extends TestCase
                     $reparsed = Markdown::github()->open($path);
 
                     if ($original->toHtml() !== $reparsed->toHtml()) {
-                        $failures[] = $name.': rendered HTML changed after trailing-space fix.';
+                        $failures[] = $name . ': rendered HTML changed after trailing-space fix.';
                     }
                 } finally {
                     @unlink($path);
                 }
             } catch (\Throwable $error) {
-                $failures[] = $name.': '.$error::class.': '.$error->getMessage();
+                $failures[] = $name . ': ' . $error::class . ': ' . $error->getMessage();
             }
         }
 
@@ -107,7 +108,7 @@ final class FixerCorpusTest extends TestCase
                 $firstBytes = $this->read($path);
 
                 if (!$file->model()->journal()->isEmpty()) {
-                    $failures[] = $name.': save did not clear the first-pass journal.';
+                    $failures[] = $name . ': save did not clear the first-pass journal.';
                 }
 
                 $reparsed = Markdown::github()->open($path);
@@ -115,7 +116,7 @@ final class FixerCorpusTest extends TestCase
 
                 foreach ($report as $problem) {
                     if (null !== $problem->fix) {
-                        $failures[] = $name.': relint still has fixable problem '.$problem->ruleId.'.';
+                        $failures[] = $name . ': relint still has fixable problem ' . $problem->ruleId . '.';
 
                         continue;
                     }
@@ -126,27 +127,27 @@ final class FixerCorpusTest extends TestCase
                 $reparsed->fix($this->fixableConfig());
 
                 if (!$reparsed->model()->journal()->isEmpty()) {
-                    $failures[] = $name.': second fix pass produced operations.';
+                    $failures[] = $name . ': second fix pass produced operations.';
                 }
 
                 if (!$reparsed->diff()->isEmpty()) {
-                    $failures[] = $name.': second fix pass produced a diff.';
+                    $failures[] = $name . ': second fix pass produced a diff.';
                 }
 
                 $reparsed->save();
 
                 if ($firstBytes !== $this->read($path)) {
-                    $failures[] = $name.': second fix-save pass changed bytes.';
+                    $failures[] = $name . ': second fix-save pass changed bytes.';
                 }
             } catch (\Throwable $error) {
-                $failures[] = $name.': '.$error::class.': '.$error->getMessage();
+                $failures[] = $name . ': ' . $error::class . ': ' . $error->getMessage();
             } finally {
                 @unlink($path);
             }
         }
 
         if (self::EXPECTED_REPORT_ONLY !== $reportOnly) {
-            $failures[] = 'report-only corpus changed: '.json_encode($reportOnly, \JSON_THROW_ON_ERROR).'.';
+            $failures[] = 'report-only corpus changed: ' . json_encode($reportOnly, \JSON_THROW_ON_ERROR) . '.';
         }
 
         self::assertSame(
@@ -169,7 +170,7 @@ final class FixerCorpusTest extends TestCase
             $config = $config->withRule($rule);
         }
 
-        return $config;
+        return $config->withOptions('require-code-block-language', new RequireCodeBlockLanguageOptions('text'));
     }
 
     private function read(string $path): string

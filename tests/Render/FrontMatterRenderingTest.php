@@ -169,20 +169,22 @@ final class FrontMatterRenderingTest extends TestCase
 
     public function testLintAndFormatLeaveOpaqueTrailingSpacesAlone(): void
     {
-        $source = "---\ntitle: Hello   \n---\n\n# Heading\n";
+        $source = "---\ntitle: Hello   \n---\n\n# Hello\n";
         $document = Markdown::github()->fromString($source);
 
-        self::assertTrue($document->lint(LintConfig::recommended())->isClean());
+        self::assertTrue($document->lint(LintConfig::all()->withoutRule('single-h1'))->isClean());
         self::assertSame($source, $document->format()->toMarkdown());
     }
 
     public function testFrontMatterDoesNotHideTheDocumentTitleFromLint(): void
     {
-        $withTitle = Markdown::github()->fromString("---\ntitle: Hello\n---\n\n# Heading\n");
-        $withoutTitle = Markdown::github()->fromString("---\ntitle: Hello\n---\n\nBody text\n");
+        $withTitle = Markdown::github()->fromString("---\nlayout: page\n---\n\n# Heading\n");
+        $withoutTitle = Markdown::github()->fromString("---\nlayout: page\n---\n\nBody text\n");
+        $frontMatterTitle = Markdown::github()->fromString("---\ntitle: Hello\n---\n\nBody text\n");
 
         self::assertTrue($withTitle->lint((new LintConfig())->withRule('require-title'))->isClean());
         self::assertFalse($withoutTitle->lint((new LintConfig())->withRule('require-title'))->isClean());
+        self::assertTrue($frontMatterTitle->lint((new LintConfig())->withRule('require-title'))->isClean());
     }
 
     private function writeTempFile(string $contents): string
@@ -208,11 +210,7 @@ final class FrontMatterRecordingVisitor implements TraversalVisitor
         $this->kinds[] = $event->kind->name;
     }
 
-    public function leaveBlock(BlockEvent $event): void
-    {
-    }
+    public function leaveBlock(BlockEvent $event): void {}
 
-    public function inline(InlineEvent $event): void
-    {
-    }
+    public function inline(InlineEvent $event): void {}
 }

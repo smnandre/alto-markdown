@@ -1,9 +1,9 @@
 /vendor/
 /composer.lock
 /.phpunit.cache/
+/.phpunit.result.cache
 /.php-cs-fixer.cache
-/.claude/settings.local.json
-/.idea/
-/build/
+/coverage/
+/coverage.xml
+
 /var/
-.DS_Store

@@ -1,4 +1,4 @@
-# Errors
+# Exceptions
 
 Alto uses typed exceptions for recoverable library failures. All Alto-owned
 domain exceptions implement `MarkdownExceptionInterface`, which provides one
@@ -122,5 +122,5 @@ own symlink policy. Existing non-regular targets are rejected. A relative path
 is anchored to its canonical parent when opened or adopted by `saveAs()`, but
 that does not replace application authorization. Permission inspection or
 restoration failures abort atomic replacement and preserve the pending diff.
-See [Manipulation](manipulation.md#preview-and-save) for the complete
+See [Editing](documents/editing.md#preview-and-save) for the complete
 persistence contract.

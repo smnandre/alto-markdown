@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace Alto\Markdown\Lint\Rule;
 
 use Alto\Markdown\Document\ParsedDocumentModel;
-use Alto\Markdown\Lint\BlockRule;
+use Alto\Markdown\Lint\BlockKindFilter;
 use Alto\Markdown\Lint\ConfigurableRule;
 use Alto\Markdown\Lint\LintProblem;
 use Alto\Markdown\Lint\LintRuleOptions;
@@ -30,12 +30,11 @@ use Alto\Markdown\Traversal\BlockEvent;
  *
  * @author Simon André <smn.andre@gmail.com>
  */
-final readonly class RequireCodeBlockLanguageRule implements BlockRule, ConfigurableRule
+final readonly class RequireCodeBlockLanguageRule implements ConfigurableRule, BlockKindFilter
 {
     public function __construct(
         private RequireCodeBlockLanguageOptions $options = new RequireCodeBlockLanguageOptions(),
-    ) {
-    }
+    ) {}
 
     public static function fromOptions(?LintRuleOptions $options): self
     {
@@ -51,13 +50,28 @@ final readonly class RequireCodeBlockLanguageRule implements BlockRule, Configur
         return 'require-code-block-language';
     }
 
+    public function blockKinds(): array
+    {
+        return ['fenced-code'];
+    }
+
     public function enterBlock(BlockEvent $event, RuleContext $context): iterable
     {
+        // Decided before the generator: most events are not for this rule,
+        // and a generator per event costs on large documents
         if ('fenced-code' !== $event->kind->name || !$event->model instanceof ParsedDocumentModel) {
-            return;
+            return [];
         }
 
-        if (null !== $event->model->codeBlockLanguage($event->id->ordinal)) {
+        return $this->checkEnterBlock($event, $event->model, $context);
+    }
+
+    /**
+     * @return \Generator<LintProblem>
+     */
+    private function checkEnterBlock(BlockEvent $event, ParsedDocumentModel $model, RuleContext $context): \Generator
+    {
+        if (null !== $model->codeBlockLanguage($event->id->ordinal)) {
             return;
         }
 
@@ -73,7 +87,7 @@ final readonly class RequireCodeBlockLanguageRule implements BlockRule, Configur
                     $range,
                     $this->options->defaultLanguage,
                     $range,
-                    'set code block language to '.$this->options->defaultLanguage,
+                    'set code block language to ' . $this->options->defaultLanguage,
                 )),
             severity: $context->config->severityFor($this->id()),
         );
